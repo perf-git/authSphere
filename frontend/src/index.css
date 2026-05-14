@@ -1,0 +1,66 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Premium dark base + animated gradient glows */
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-ink-950 text-zinc-100 font-sans antialiased;
+    margin: 0;
+    overflow-x: hidden;
+  }
+}
+
+@layer components {
+  .glass {
+    @apply bg-white/10 border border-white/10 shadow-glow backdrop-blur-glass;
+  }
+  .glass-soft {
+    @apply bg-white/5 border border-white/10 backdrop-blur-glass;
+  }
+  .btn-neon {
+    @apply relative overflow-hidden rounded-xl px-5 py-3 font-medium text-white;
+    background: radial-gradient(120% 120% at 0% 0%, rgba(168, 85, 247, 0.8), rgba(59, 130, 246, 0.65), rgba(34, 211, 238, 0.35));
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 10px 40px rgba(59, 130, 246, 0.18), 0 0 90px rgba(168, 85, 247, 0.18);
+  }
+  .btn-neon:disabled {
+    @apply opacity-50 cursor-not-allowed;
+  }
+  .btn-neon::after {
+    content: "";
+    position: absolute;
+    inset: -60%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.25), transparent);
+    transform: translateX(-60%);
+    animation: shimmer 2.5s ease-in-out infinite;
+  }
+  .input {
+    @apply w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white placeholder:text-white/35 outline-none transition;
+  }
+  .input:focus {
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18), 0 0 0 6px rgba(99, 102, 241, 0.18);
+    border-color: rgba(99, 102, 241, 0.55);
+  }
+}
+
+/* Fancy ambient blobs */
+.bg-blob {
+  position: absolute;
+  width: 520px;
+  height: 520px;
+  border-radius: 999px;
+  filter: blur(70px);
+  opacity: 0.32;
+  mix-blend-mode: screen;
+  transform: translate3d(0, 0, 0);
+}
