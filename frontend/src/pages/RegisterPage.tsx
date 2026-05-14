@@ -1,12 +1,22 @@
 import React from "react";
 import { motion } from "framer-motion";
+import { RotateCw } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
+import type { AxiosError } from "axios";
 import AuthLayout from "../layouts/AuthLayout";
 import TextField from "../components/TextField";
 import PasswordStrength from "../components/PasswordStrength";
 import Spinner from "../components/Spinner";
 import { api } from "../lib/api";
+import { generateUsernameSuggestions } from "../lib/usernameSuggestions";
+
+type RegisterErrorData = {
+  code?: string;
+  message?: string;
+  suggestions?: string[];
+  errors?: Array<{ field?: string; message?: string }>;
+};
 
 function isEmail(v: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
@@ -15,7 +25,7 @@ function isEmail(v: string) {
 function validateUsername(v: string) {
   if (v.length < 3) return "Min 3 chars";
   if (v.length > 24) return "Max 24 chars";
-  if (!/^[a-zA-Z0-9_]+$/.test(v)) return "Only letters, numbers, _";
+  if (!/^[a-zA-Z0-9_.]+$/.test(v)) return "Only letters, numbers, _, .";
   return "";
 }
 
@@ -41,8 +51,17 @@ export default function RegisterPage() {
 
   const [usernameExists, setUsernameExists] = React.useState(false);
   const [gmailExists, setGmailExists] = React.useState(false);
-  const [suggestions, setSuggestions] = React.useState<string[]>([]);
+  const [nameSuggestions, setNameSuggestions] = React.useState<string[]>([]);
+  const [serverSuggestions, setServerSuggestions] = React.useState<string[]>([]);
+  const [suggestionSeed, setSuggestionSeed] = React.useState(0);
+  const [usernameTouched, setUsernameTouched] = React.useState(false);
   const [serverFieldErrors, setServerFieldErrors] = React.useState<Record<string, string>>({});
+
+  const usernameRef = React.useRef(username);
+  const lastAutoUsernameRef = React.useRef<string>("");
+  React.useEffect(() => {
+    usernameRef.current = username;
+  }, [username]);
 
   const fullNameErr = fullName.trim().length >= 2 ? "" : "Enter your full name";
   const usernameErr = username ? validateUsername(username) : "Username required";
@@ -61,10 +80,29 @@ export default function RegisterPage() {
     !gmailExists &&
     password.length >= 8;
 
+  // "AI" name-based suggestions (debounced)
+  React.useEffect(() => {
+    const t = setTimeout(() => {
+      const s = generateUsernameSuggestions(fullName, suggestionSeed);
+      setNameSuggestions(s);
+
+      // Premium UX: auto-fill a good default ONLY until the user edits username.
+      if (!usernameTouched) {
+        const current = usernameRef.current;
+        const lastAuto = lastAutoUsernameRef.current;
+        if ((!current || current === lastAuto) && s[0]) {
+          lastAutoUsernameRef.current = s[0];
+          setUsername(s[0]);
+        }
+      }
+    }, 200);
+    return () => clearTimeout(t);
+  }, [fullName, suggestionSeed, usernameTouched]);
+
   // Real-time uniqueness check (debounced)
   React.useEffect(() => {
     const t = setTimeout(async () => {
-      setSuggestions([]);
+      setServerSuggestions([]);
       if (!username && !gmail) return;
       try {
         const { data } = await api.get("/api/auth/check", { params: { username, gmail } });
@@ -72,7 +110,7 @@ export default function RegisterPage() {
         setGmailExists(!!data.gmailExists);
         if (data.usernameExists && username) {
           const s = await api.get("/api/auth/suggestions", { params: { username } });
-          setSuggestions(s.data.suggestions || []);
+          setServerSuggestions(s.data.suggestions || []);
         }
       } catch {
         // ignore
@@ -90,10 +128,11 @@ export default function RegisterPage() {
       await api.post("/api/auth/register", { fullName, username, gmail, password });
       toast.success("Account created! Redirecting to login…", { id: t });
       setTimeout(() => nav("/login"), 700);
-    } catch (err: any) {
-      const data = err?.response?.data;
+    } catch (err: unknown) {
+      const e = err as AxiosError<RegisterErrorData>;
+      const data = e.response?.data;
       if (data?.code === "USERNAME_EXISTS" && Array.isArray(data.suggestions)) {
-        setSuggestions(data.suggestions);
+        setServerSuggestions(data.suggestions);
       }
       if (Array.isArray(data?.errors) && data.errors.length) {
         const map: Record<string, string> = {};
@@ -123,7 +162,9 @@ export default function RegisterPage() {
         <TextField
           label="Full Name"
           value={fullName}
-          onChange={setFullName}
+          onChange={(v) => {
+            setFullName(v);
+          }}
           placeholder="your name"
           error={serverFieldErrors.fullName || (fullName && fullNameErr ? fullNameErr : "")}
           autoComplete="name"
@@ -131,8 +172,11 @@ export default function RegisterPage() {
         <TextField
           label="Username"
           value={username}
-          onChange={setUsername}
-          placeholder="your name "
+          onChange={(v) => {
+            setUsernameTouched(true);
+            setUsername(v);
+          }}
+          placeholder="your username"
           error={
             serverFieldErrors.username ||
             (username ? usernameErr || (usernameExists ? "Username already exists" : "") : "")
@@ -140,29 +184,71 @@ export default function RegisterPage() {
           autoComplete="username"
         />
 
-        {suggestions.length ? (
+        {serverSuggestions.length || nameSuggestions.length ? (
           <motion.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             className="rounded-2xl border border-white/10 bg-white/5 p-3"
           >
-            <div className="text-xs text-white/60">Llama suggestions</div>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {suggestions.map((s) => (
+            <div className="flex items-center justify-between gap-3">
+              <div className="text-xs text-white/60">Username suggestions</div>
+              {nameSuggestions.length ? (
                 <button
-                  key={s}
                   type="button"
-                  onClick={() => {
-                    setUsername(s);
-                    setSuggestions([]);
-                    toast.success("Suggestion applied");
-                  }}
-                  className="rounded-xl border border-white/10 bg-black/30 px-3 py-1.5 text-xs text-white/80 transition hover:bg-white/10"
+                  onClick={() => setSuggestionSeed((s) => s + 1)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-black/30 px-2 py-1 text-[11px] text-white/70 transition hover:border-white/20 hover:bg-white/10 active:scale-[0.98]"
+                  aria-label="Regenerate username suggestions"
                 >
-                  {s}
+                  <RotateCw className="h-3.5 w-3.5" />
+                  Refresh
                 </button>
-              ))}
+              ) : null}
             </div>
+
+            {serverSuggestions.length ? (
+              <div className="mt-2">
+                <div className="text-[11px] text-rose-200/80">That username is taken — try:</div>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {serverSuggestions.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => {
+                        setUsernameTouched(true);
+                        setUsername(s);
+                        setServerSuggestions([]);
+                        toast.success("Suggestion applied");
+                      }}
+                      className="rounded-full border border-white/10 bg-black/30 px-3 py-1.5 text-xs text-white/85 transition hover:border-white/20 hover:bg-gradient-to-r hover:from-rose-500/15 hover:to-fuchsia-500/15 hover:shadow-[0_0_18px_rgba(244,63,94,0.12)] active:scale-[0.98]"
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {nameSuggestions.length ? (
+              <div className={serverSuggestions.length ? "mt-3" : "mt-2"}>
+                <div className="text-[11px] text-white/50">Based on your name:</div>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {nameSuggestions.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => {
+                        setUsernameTouched(true);
+                        setUsername(s);
+                        toast.success("Suggestion applied");
+                      }}
+                      className="rounded-full border border-white/10 bg-black/30 px-3 py-1.5 text-xs text-white/80 transition hover:border-white/20 hover:bg-gradient-to-r hover:from-fuchsia-500/15 hover:to-cyan-400/15 hover:shadow-[0_0_18px_rgba(34,211,238,0.12)] active:scale-[0.98]"
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </motion.div>
         ) : null}
 

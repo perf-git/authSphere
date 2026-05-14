@@ -6,6 +6,11 @@ import TextField from "../components/TextField";
 import Spinner from "../components/Spinner";
 import { useAuth, useRememberDefault } from "../context/AuthContext";
 import React from "react";
+import type { AxiosError } from "axios";
+
+type LoginErrorData = {
+  message?: string;
+};
 
 export default function LoginPage() {
   const nav = useNavigate();
@@ -26,8 +31,9 @@ export default function LoginPage() {
       await login({ gmail, password, rememberMe: remember });
       toast.success("Welcome back ✨", { id: t });
       nav("/");
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || "Login failed", { id: t });
+    } catch (err: unknown) {
+      const e = err as AxiosError<LoginErrorData>;
+      toast.error(e.response?.data?.message || "Login failed", { id: t });
     } finally {
       setLoading(false);
     }
@@ -60,25 +66,7 @@ export default function LoginPage() {
           autoComplete="current-password"
         />
 
-        <div className="flex items-center justify-between">
-          <label className="flex items-center gap-2 text-xs text-white/60">
-            <input
-              type="checkbox"
-              checked={remember}
-              onChange={(e) => setRemember(e.target.checked)}
-              className="h-4 w-4 rounded border-white/20 bg-white/5"
-            />
-            Remember me
-          </label>
-
-          <button
-            type="button"
-            onClick={() => toast("Forgot password UI only (wire up later).")}
-            className="text-xs text-white/60 underline-offset-4 transition hover:text-white hover:underline"
-          >
-            Forgot password?
-          </button>
-        </div>
+      
 
         <motion.button
           whileTap={{ scale: 0.99 }}
@@ -102,4 +90,3 @@ export default function LoginPage() {
     </AuthLayout>
   );
 }
-

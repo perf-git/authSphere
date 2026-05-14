@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
 import { clearToken, getRemember, getToken, setToken } from "../lib/authStorage";
@@ -56,7 +57,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setIsLoading(false);
       }
     })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const value = useMemo<AuthContextValue>(
@@ -84,4 +84,3 @@ export function useRememberDefault() {
   const [remember, setRememberState] = useState(getRemember());
   return { remember, setRemember: setRememberState };
 }
-

@@ -17,8 +17,8 @@ router.post(
       .toLowerCase()
       .isLength({ min: 3, max: 24 })
       .withMessage("Username must be 3-24 chars")
-      .matches(/^[a-zA-Z0-9_]+$/)
-      .withMessage("Username can contain letters, numbers, underscore only"),
+      .matches(/^[a-zA-Z0-9_.]+$/)
+      .withMessage("Username can contain letters, numbers, underscore, dot only"),
     body("gmail").trim().toLowerCase().isEmail().withMessage("Enter a valid email"),
     body("password")
       .isLength({ min: 8, max: 72 })
